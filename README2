@@ -1,0 +1,613 @@
+# System Design
+
+# **Software Requirements Specification (SRS)**
+
+## **Product Name**
+
+Cashify Pro - Reverse Supply Chain & Device Refurbishment Platform
+
+---
+
+## **1. System Overview**
+
+Cashify Pro is an enterprise-grade Reverse Supply Chain and Device Refurbishment Platform built using a microservices architecture. The system orchestrates the complete lifecycle of pre-owned devices - from customer sell-quote to warehouse intake, diagnostics, grading, repair, quality control, inventory management, and multi-channel resale.
+
+The platform consists of multiple independent backend services developed using Laravel 12, and a comprehensive Frontend application suite (Customer Portal, Technician Dashboard, Admin Panel, Warehouse Management) developed using React. Each backend service is responsible for a specific business capability and communicates with other services using REST APIs and asynchronous messaging.
+
+---
+
+## **2. Architecture Style**
+
+The application follows an event-driven microservices architecture with the following characteristics:
+
+- **Independent Deployment**: Each service can be deployed, scaled, and updated independently
+- **Loose Coupling**: Services communicate via APIs and message queues
+- **Domain-Driven Design**: Services organized around business domains
+- **Event Sourcing**: Critical business events are stored and can be replayed
+- **CQRS Pattern**: Separate models for read and write operations
+- **Fault Tolerance**: Circuit breakers and fallback mechanisms
+- **Scalability**: Horizontal scaling of individual services based on load
+
+---
+
+## **3. Technology Stack**
+
+### **Frontend**
+
+- **React.js** with TypeScript
+- **Redux Toolkit** for state management
+- **React Query** for server state
+- **Ant Design / Material-UI** component library
+- **Chart.js / D3.js** for analytics dashboards
+- **PWA** capabilities for mobile experience
+
+### **Backend**
+
+- **Laravel 12** with PHP 8.3
+- **Lumen** for lightweight services
+- **RESTful APIs** with OpenAPI/Swagger documentation
+- **GraphQL** for complex data fetching (optional)
+- **gRPC** for internal service communication (high-performance)
+
+### **Databases**
+
+- **MySQL 8.0** (Primary transactional database - Users, Orders, Inventory)
+- **PostgreSQL** (For complex queries, reporting, and analytics)
+- **MongoDB** (Unstructured data - Diagnostic reports, logs, device images)
+- **Redis** (Caching, session storage, real-time data)
+- **Elasticsearch** (Search, analytics, log aggregation)
+- **TimescaleDB** (Time-series data for device metrics)
+
+### **Message Queue & Streaming**
+
+- **Apache Kafka** (Event streaming, log aggregation)
+- **RabbitMQ** (Task queues, RPC)
+- **Redis Pub/Sub** (Real-time notifications)
+
+### **DevOps & Infrastructure**
+
+- **Docker & Docker Compose** (Containerization)
+- **Kubernetes** (Orchestration for production)
+- **NGINX** (Reverse proxy, load balancer)
+- **AWS/GCP/Azure** (Cloud infrastructure)
+- **GitHub Actions** (CI/CD pipelines)
+- **Terraform** (Infrastructure as Code)
+- **Prometheus & Grafana** (Monitoring & Alerting)
+- **Jaeger** (Distributed tracing)
+- **ELK Stack** (Log management)
+
+---
+
+## **4. High-Level System Components**
+
+The Cashify Pro platform is composed of the following backend microservices:
+
+### **1. Customer Facing Services**
+
+| **Service** | **Responsibility** | **Tech Stack** |
+| --- | --- | --- |
+| **Quote Service** | Real-time device valuation, price calculation | Laravel, Redis |
+| **Order Service** | Sell order management, status tracking | Laravel, MySQL |
+| **Pickup Service** | Pickup scheduling, agent allocation, routing | Laravel, Google Maps API |
+| **Customer Portal Service** | Customer dashboard, order history | Laravel, React |
+
+### **2. Warehouse & Intake Services**
+
+| **Service** | **Responsibility** | **Tech Stack** |
+| --- | --- | --- |
+| **Warehouse Service** | Multi-warehouse management, intake processing | Laravel, MySQL |
+| **Intake Service** | Device receipt, QR generation, initial inspection | Laravel, MongoDB |
+| **Inventory Service** | Spare parts inventory, stock management | Laravel, PostgreSQL |
+
+### **3. Diagnostic & Grading Services**
+
+| **Service** | **Responsibility** | **Tech Stack** |
+| --- | --- | --- |
+| **Diagnostic Service** | Automated device testing, health checks | Python/Laravel, Redis |
+| **Grading Service** | Device grading algorithm, quality scoring | Laravel, ML models |
+| **Image Processing Service** | Device image analysis, defect detection | Python, OpenCV, TensorFlow |
+
+### **4. Repair & Refurbishment Services**
+
+| **Service** | **Responsibility** | **Tech Stack** |
+| --- | --- | --- |
+| **Repair Management Service** | Repair job lifecycle, technician assignment | Laravel, MySQL |
+| **Parts Service** | Spare parts catalog, compatibility matching | Laravel, PostgreSQL |
+| **Technician Service** | Technician management, skill tracking | Laravel, Redis |
+| **QC Service** | Quality control checks, certification | Laravel, MongoDB |
+
+### **5. Inventory & Resale Services**
+
+| **Service** | **Responsibility** | **Tech Stack** |
+| --- | --- | --- |
+| **Refurbished Inventory Service** | Refurbished device inventory, status tracking | Laravel, MySQL |
+| **Pricing Engine Service** | Dynamic pricing, margin calculation | Laravel, ML models |
+| **Channel Integration Service** | Multi-platform listing (Website, Amazon, Flipkart) | Laravel, External APIs |
+| **Shipping Service** | Order fulfillment, logistics integration | Laravel, Courier APIs |
+
+### **6. Platform Core Services**
+
+| **Service** | **Responsibility** | **Tech Stack** |
+| --- | --- | --- |
+| **Authentication Service** | JWT-based auth, OAuth2, role management | Laravel, Redis |
+| **User Management Service** | User profiles, role assignment | Laravel, MySQL |
+| **Notification Service** | Email, SMS, push notifications | Laravel, Message queues |
+| **Payment Service** | Payment processing, refunds | Laravel, Payment gateways |
+| **Warranty Service** | Warranty management, claims processing | Laravel, PostgreSQL |
+| **Analytics Service** | Business intelligence, reporting | Laravel, Elasticsearch |
+| **Audit Service** | Activity logging, compliance tracking | Laravel, MongoDB |
+
+---
+
+## **5. API Communication & Gateway Design**
+
+### **API Gateway Pattern**
+
+text
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    API Gateway (Kong/Nginx)              │
+├─────────────────────────────────────────────────────────┤
+│  • Request Routing & Load Balancing                      │
+│  • Authentication & Authorization                        │
+│  • Rate Limiting & Throttling                            │
+│  • Request/Response Transformation                       │
+│  • Circuit Breaking & Fallbacks                          │
+│  • API Composition & Aggregation                         │
+└─────────────────────────────────────────────────────────┘
+                            │
+            ┌───────────────┼───────────────┐
+            ▼               ▼               ▼
+    ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
+    │   Customer  │ │   Warehouse │ │    Admin    │
+    │   Services  │ │   Services  │ │   Services  │
+    └─────────────┘ └─────────────┘ └─────────────┘
+```
+
+### **Communication Patterns**
+
+1. **Synchronous**: REST APIs for immediate responses
+2. **Asynchronous**: Message queues for background processing
+3. **Event-Driven**: Kafka for domain events
+4. **gRPC**: For high-performance internal communication
+
+### **API Versioning Strategy**
+
+- URL-based versioning: `/api/v1/`, `/api/v2/`
+- Header-based versioning for mobile apps
+- Backward compatibility for at least 2 versions
+
+---
+
+## **6. Authentication & Authorization**
+
+### **Authentication**
+
+- **Multi-factor Authentication** for admin/technician users
+- **JWT Tokens** with short expiration (15 minutes)
+- **Refresh Tokens** for session persistence
+- **OAuth2** for third-party integrations
+- **API Keys** for service-to-service communication
+
+### **Authorization**
+
+- **Role-Based Access Control (RBAC)**
+    - Customer (Basic, Premium)
+    - Pickup Agent
+    - Warehouse Staff
+    - Diagnostic Technician
+    - Repair Technician
+    - QC Inspector
+    - Inventory Manager
+    - Channel Manager
+    - Admin
+    - Super Admin
+- **Attribute-Based Access Control (ABAC)** for complex policies
+- **Permission Matrix** stored in database
+- **Row-Level Security** for data isolation
+
+### **Security Measures**
+
+- **HTTPS** enforced everywhere
+- **CORS** policies configured
+- **Rate limiting** per user/IP
+- **SQL injection** prevention (Eloquent ORM)
+- **XSS protection** (input sanitization)
+- **CSRF tokens** for web forms
+
+---
+
+## **7. Data Management & Database Design**
+
+### **Database Per Service Pattern**
+
+text
+
+```
+Service              → Database
+─────────────────────────────────
+User Service        → MySQL (users, roles)
+Order Service       → MySQL (orders, payments)
+Warehouse Service   → PostgreSQL (inventory, locations)
+Diagnostic Service  → MongoDB (test results, images)
+Repair Service      → MySQL (jobs, parts usage)
+Analytics Service   → Elasticsearch + TimescaleDB
+```
+
+### **Data Sharing Strategy**
+
+1. **API Calls**: Synchronous data fetching
+2. **Event Publishing**: Domain events for data consistency
+3. **Data Replication**: Read replicas for reporting
+4. **CQRS**: Separate read/write models
+
+### **Data Models (Key Entities)**
+
+sql
+
+```
+-- Example: Device Lifecycle Tracking
+CREATE TABLE device_lifecycle (
+    device_id UUID PRIMARY KEY,
+    imei VARCHAR(15) UNIQUE,
+    current_status ENUM('QUOTED', 'PURCHASED', 'INTAKE', 'DIAGNOSING',
+                       'GRADED', 'REPAIRING', 'QC_CHECK', 'INVENTORY',
+                       'LISTED', 'SOLD', 'DELIVERED', 'RETURNED'),
+    grade VARCHAR(2),
+    warehouse_id UUID,
+    technician_id UUID,
+    repair_job_id UUID,
+    qc_report_id UUID,
+    inventory_id VARCHAR(20),
+    order_id UUID,
+    created_at TIMESTAMP,
+    updated_at TIMESTAMP,
+    INDEX idx_status (current_status),
+    INDEX idx_warehouse (warehouse_id)
+);
+
+-- Event Sourcing Table
+CREATE TABLE device_events (
+    event_id UUID PRIMARY KEY,
+    device_id UUID,
+    event_type VARCHAR(50),
+    event_data JSON,
+    created_at TIMESTAMP,
+    created_by UUID,
+    INDEX idx_device (device_id),
+    INDEX idx_type (event_type)
+);
+```
+
+### **Data Consistency Patterns**
+
+- **Saga Pattern** for distributed transactions
+- **Eventual Consistency** for non-critical data
+- **Two-Phase Commit** for financial transactions
+- **Compensating Transactions** for rollbacks
+
+---
+
+## **8. Non-Functional Requirements**
+
+### **Performance Requirements**
+
+| **Metric** | **Requirement** | **Measurement** |
+| --- | --- | --- |
+| **API Response Time** | < 200ms (p95) | New Relic/Datadog |
+| **Page Load Time** | < 3 seconds | Google Lighthouse |
+| **Concurrent Users** | 10,000+ | Load testing |
+| **Throughput** | 1000 requests/second | JMeter/Locust |
+| **Database Query** | < 100ms | Query optimization |
+
+### **Scalability Requirements**
+
+- **Horizontal Scaling**: All services stateless
+- **Auto-scaling**: Based on CPU/RAM metrics
+- **Database Scaling**: Read replicas, sharding
+- **Cache Strategy**: Multi-level caching (L1, L2, L3)
+
+### **Availability Requirements**
+
+- **Uptime**: 99.95% SLA
+- **Recovery Time Objective (RTO)**: < 30 minutes
+- **Recovery Point Objective (RPO)**: < 5 minutes
+- **Multi-region Deployment**: Active-Active setup
+
+### **Security Requirements**
+
+- **Data Encryption**: AES-256 at rest, TLS 1.3 in transit
+- **Compliance**: GDPR, PCI DSS (for payments)
+- **Audit Logging**: All critical operations logged
+- **Penetration Testing**: Quarterly security audits
+- **Vulnerability Scanning**: Daily automated scans
+
+### **Maintainability**
+
+- **Code Coverage**: > 80% unit test coverage
+- **Documentation**: OpenAPI specs, architecture diagrams
+- **Monitoring**: Centralized logs, metrics, alerts
+- **Deployment**: Blue-green deployments, canary releases
+
+---
+
+## **9. Error Handling & Logging**
+
+### **Error Handling Strategy**
+
+php
+
+```
+// Standardized Error Response
+{
+    "success": false,
+    "error": {
+        "code": "DEVICE_NOT_FOUND",
+        "message": "Device with ID 123 not found",
+        "details": {
+            "device_id": "123",
+            "suggested_action": "Check IMEI or purchase order"
+        },
+        "timestamp": "2024-01-04T10:30:00Z",
+        "trace_id": "abc-123-xyz"
+    }
+}
+```
+
+### **Logging Architecture**
+
+text
+
+```
+┌─────────────────────────────────────────────────┐
+│           Application Logs (JSON Format)         │
+├─────────────────────────────────────────────────┤
+│ • Structured logging with correlation IDs        │
+│ • Different log levels (DEBUG, INFO, WARN, ERROR)│
+│ • Contextual information (user_id, device_id)    │
+│ • Performance metrics (query time, API latency)  │
+└─────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────┐
+│             Log Aggregation (Fluentd)            │
+├─────────────────────────────────────────────────┤
+│ • Collect logs from all services                 │
+│ • Parse and transform log data                   │
+│ • Route to appropriate destinations              │
+└─────────────────────────────────────────────────┘
+                            │
+            ┌───────────────┼───────────────┐
+            ▼               ▼               ▼
+    ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
+    │ Elastic-    │ │     S3      │ │  Real-time  │
+    │ search      │ │  (Archival) │ │  Monitoring │
+    │ (Searching) │ │             │ │   (Kibana)  │
+    └─────────────┘ └─────────────┘ └─────────────┘
+```
+
+### **Monitoring & Alerting**
+
+- **Infrastructure**: CPU, Memory, Disk, Network
+- **Application**: Request rate, error rate, latency
+- **Business**: Orders/hour, repair success rate, inventory turnover
+- **Alert Channels**: Email, SMS, Slack, PagerDuty
+
+---
+
+## **10. Deployment & DevOps Overview**
+
+### **Containerization Strategy**
+
+dockerfile
+
+```
+# Example Dockerfile for Laravel Service
+FROM php:8.3-fpm
+
+# Install dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    zip \
+    unzip
+
+# Install PHP extensions
+RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
+
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Set working directory
+WORKDIR /var/www
+
+# Copy application
+COPY . .
+
+# Install dependencies
+RUN composer install --no-dev --optimize-autoloader
+
+# Set permissions
+RUN chown -R www-data:www-data /var/www
+
+EXPOSE 9000
+CMD ["php-fpm"]
+```
+
+### **CI/CD Pipeline**
+
+yaml
+
+```
+# GitHub Actions Workflow
+name: Deploy Repair Service
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'services/repair/**' ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Install dependencies
+        run: composer install
+      - name: Run tests
+        run: php artisan test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - name: Build Docker image
+        run: |
+          docker build -t cashify/repair-service:${{ github.sha }} .
+          docker tag cashify/repair-service:${{ github.sha }} cashify/repair-service:latest
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Kubernetes
+        run: |
+          kubectl set image deployment/repair-service \
+            repair-service=cashify/repair-service:${{ github.sha }}
+```
+
+### **Infrastructure as Code**
+
+terraform
+
+```
+# Terraform Configuration
+resource "aws_ecs_cluster" "cashify_cluster" {
+  name = "cashify-production"
+}
+
+resource "aws_ecs_service" "repair_service" {
+  name            = "repair-service"
+  cluster         = aws_ecs_cluster.cashify_cluster.id
+  task_definition = aws_ecs_task_definition.repair_service.arn
+  desired_count   = 3
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.repair_service.arn
+    container_name   = "repair-service"
+    container_port   = 8000
+  }
+}
+```
+
+### **Environment Strategy**
+
+- **Development**: Local Docker Compose
+- **Staging**: Mirror of production, for testing
+- **Production**: Multi-AZ, Auto-scaling groups
+- **Disaster Recovery**: Separate region with warm standby
+
+---
+
+## **11. Future Extensibility**
+
+### **Planned Enhancements**
+
+1. **AI/ML Integration**
+    - Predictive pricing using machine learning
+    - Image recognition for automated defect detection
+    - Chatbot for customer support
+    - Predictive maintenance for repair equipment
+2. **Blockchain Integration**
+    - Immutable device history ledger
+    - Warranty tracking on blockchain
+    - Supply chain transparency
+3. **IoT Integration**
+    - Smart warehouse sensors
+    - Device testing automation
+    - Real-time location tracking
+4. **Advanced Analytics**
+    - Real-time business intelligence dashboards
+    - Predictive inventory management
+    - Customer behavior analysis
+    - Market trend prediction
+5. **Mobile Applications**
+    - Native iOS/Android apps for customers
+    - Technician field app with offline capability
+    - AR-based repair guidance
+6. **International Expansion**
+    - Multi-language support
+    - Multi-currency payment processing
+    - Regional compliance (GDPR, CCPA, etc.)
+7. **Partnership Integrations**
+    - Carrier partnerships for trade-ins
+    - E-commerce platform integrations
+    - Logistics provider APIs
+    - Insurance company integrations
+
+### **Architecture Considerations for Future**
+
+- **Plugin Architecture**: For easy integration of new services
+- **Feature Flags**: For gradual rollouts and A/B testing
+- **API First Design**: All features exposed via APIs
+- **Microfrontends**: For independent frontend deployment
+- **Service Mesh**: For advanced traffic management (Istio/Linkerd)
+
+---
+
+## **12. Success Metrics & KPIs**
+
+### **Business Metrics**
+
+- **Device Throughput**: Devices processed per day
+- **Repair Success Rate**: Percentage of successful repairs
+- **Inventory Turnover**: How quickly inventory sells
+- **Customer Satisfaction**: NPS and CSAT scores
+- **Profit Margin**: Average profit per device
+- **Return Rate**: Percentage of devices returned
+
+### **Technical Metrics**
+
+- **System Uptime**: Percentage availability
+- **Mean Time to Recovery (MTTR)**: Average recovery time
+- **Error Rate**: Percentage of failed requests
+- **API Latency**: Response time percentiles
+- **Deployment Frequency**: How often services are deployed
+- **Change Failure Rate**: Percentage of failed deployments
+
+---
+
+## **13. Risk Mitigation**
+
+### **Technical Risks**
+
+1. **Database Performance**
+    - Mitigation: Regular indexing, query optimization, caching
+2. **Service Dependencies**
+    - Mitigation: Circuit breakers, fallback mechanisms
+3. **Data Loss**
+    - Mitigation: Regular backups, replication, disaster recovery
+4. **Security Breaches**
+    - Mitigation: Regular audits, penetration testing, WAF
+
+### **Business Risks**
+
+1. **Supply Chain Disruption**
+    - Mitigation: Multiple supplier relationships, buffer stock
+2. **Market Competition**
+    - Mitigation: Continuous innovation, customer feedback loops
+3. **Regulatory Changes**
+    - Mitigation: Compliance team, legal counsel, adaptable architecture
+
+---
+
+This comprehensive SRS document provides a detailed blueprint for building the Cashify Pro platform, incorporating industry best practices, scalability considerations, and future extensibility while maintaining the microservices architecture pattern inspired by the LMS example.
