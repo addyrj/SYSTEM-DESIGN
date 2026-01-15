@@ -1,0 +1,671 @@
+Cashify Pro - Complete System Design Documentation
+Phase 1: System Overview & Architecture
+1.1 Product Overview
+Cashify Pro is an enterprise-grade Reverse Supply Chain and Device Refurbishment Platform that manages the complete lifecycle of pre-owned devices:
+
+Customer Quote Generation → Device Purchase → Warehouse Intake → Diagnostics → Grading
+
+Repair Management → Quality Control → Inventory Listing → Multi-channel Resale → Warranty Management
+
+1.2 Architecture Style
+Event-Driven Microservices Architecture with:
+
+Independent deployment of each service
+
+Loose coupling via APIs and message queues
+
+Domain-Driven Design organization
+
+Event Sourcing for critical business events
+
+CQRS Pattern for read/write separation
+
+Phase 2: Technology Stack
+2.1 Frontend Stack
+Component	Technology	Purpose
+Framework	React.js with TypeScript	Main frontend framework
+State Management	Redux Toolkit	Global state management
+Server State	React Query	API data fetching & caching
+UI Library	Ant Design / Material-UI	Pre-built components
+Charts	Chart.js / D3.js	Analytics & dashboards
+Mobile	PWA	Mobile experience
+2.2 Backend Stack
+Component	Technology	Purpose
+Framework	Laravel 12 + Lumen	Main backend framework
+API	RESTful + GraphQL	API communication
+High-performance	gRPC	Internal service communication
+Documentation	OpenAPI/Swagger	API documentation
+2.3 Database Stack
+Database	Purpose	Data Type
+MySQL 8.0	Primary transactional	Users, Orders, Inventory
+PostgreSQL	Complex queries	Reporting, Analytics
+MongoDB	Unstructured data	Logs, Images, Events
+Redis	Caching & real-time	Sessions, Cache
+Elasticsearch	Search & analytics	Full-text search
+TimescaleDB	Time-series	Device metrics
+2.4 Infrastructure Stack
+Component	Technology	Purpose
+Containerization	Docker + Docker Compose	Container management
+Orchestration	Kubernetes	Production orchestration
+Proxy/Load Balancer	NGINX	Routing & load balancing
+Cloud	AWS/GCP/Azure	Cloud infrastructure
+CI/CD	GitHub Actions	Automated pipelines
+Infrastructure as Code	Terraform	Infrastructure management
+Monitoring	Prometheus + Grafana	Metrics & monitoring
+Tracing	Jaeger	Distributed tracing
+Logging	ELK Stack	Log management
+Phase 3: Microservices Architecture
+3.1 Service Breakdown by Domain
+Customer Domain Services
+
+
+
+
+
+Service	Responsibilities	Owns
+Quote Service	Real-time device valuation, Price calculation	Quote algorithms, Price models
+Order Service	Sell order management, Status tracking	Order lifecycle, Status transitions
+Pickup Service	Pickup scheduling, Agent allocation	Agent management, Route optimization
+Customer Portal	Customer dashboard, Order history	Customer UI components
+Warehouse Domain Services
+
+
+
+
+Service	Responsibilities	Owns
+Warehouse Service	Multi-warehouse management	Warehouse configurations
+Intake Service	Device receipt, QR generation	Intake records, Device tagging
+Inventory Service	Spare parts inventory	Stock levels, Parts catalog
+Diagnostic Domain Services
+
+
+
+
+Service	Responsibilities	Owns
+Diagnostic Service	Automated device testing	Test suites, Health checks
+Grading Service	Device grading algorithm	Grading rules, Quality scores
+Image Processing	Device image analysis	Image analysis models
+Repair Domain Services
+
+
+
+
+
+Service	Responsibilities	Owns
+Repair Management	Repair job lifecycle	Repair procedures, Job tracking
+Parts Service	Spare parts catalog	Parts inventory, Compatibility
+Technician Service	Technician management	Technician skills, Availability
+QC Service	Quality control checks	QC standards, Certification
+Resale Domain Services
+
+
+
+
+
+Service	Responsibilities	Owns
+Refurbished Inventory	Refurbished device inventory	Inventory status, Warranty
+Pricing Engine	Dynamic pricing calculations	Pricing algorithms
+Channel Integration	Multi-platform listings	Channel APIs, Commission
+Shipping Service	Order fulfillment	Courier integration, Tracking
+Platform Core Services
+
+
+
+
+
+
+Service	Responsibilities	Owns
+Authentication	JWT-based auth, OAuth2	Token lifecycle, Session
+User Management	User profiles, Role assignment	User data, Permissions
+Notification	Email/SMS/Push notifications	Templates, Delivery logs
+Payment	Payment processing	Payment gateways, Transactions
+Warranty	Warranty management	Warranty policies, Claims
+Analytics	Business intelligence	Reports, Dashboards
+Audit	Activity logging	Audit trails, Compliance
+Phase 4: API Gateway Design
+4.1 API Gateway Architecture
+text
+┌─────────────────────────────────────────────────────────┐
+│                    API Gateway (Kong/Nginx)              │
+├─────────────────────────────────────────────────────────┤
+│  • Request Routing & Load Balancing                      │
+│  • Authentication & Authorization                        │
+│  • Rate Limiting & Throttling                            │
+│  • Request/Response Transformation                       │
+│  • Circuit Breaking & Fallbacks                          │
+│  • API Composition & Aggregation                         │
+└─────────────────────────────────────────────────────────┘
+                            │
+            ┌───────────────┼───────────────┐
+            ▼               ▼               ▼
+    ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
+    │   Customer  │ │   Warehouse │ │    Admin    │
+    │   Services  │ │   Services  │ │   Services  │
+    └─────────────┘ └─────────────┘ └─────────────┘
+4.2 Communication Patterns
+Synchronous: REST APIs for immediate responses
+
+Asynchronous: Message queues for background processing
+
+Event-Driven: Kafka for domain events
+
+gRPC: For high-performance internal communication
+
+4.3 API Versioning Strategy
+URL-based: /api/v1/, /api/v2/
+
+Header-based for mobile apps
+
+Backward compatibility for 2 versions
+
+Phase 5: Authentication & Authorization
+5.1 Authentication Flow
+text
+1. User Login → Auth Service → JWT + Refresh Token
+2. Subsequent requests: Authorization: Bearer <token>
+3. Token refresh before expiration
+4. Token blacklisting on logout
+5.2 User Roles & Permissions
+yaml
+Roles:
+  - Customer (Basic, Premium)
+  - Pickup Agent
+  - Warehouse Staff
+  - Diagnostic Technician
+  - Repair Technician
+  - QC Inspector
+  - Inventory Manager
+  - Channel Manager
+  - Admin
+  - Super Admin
+
+Authorization Models:
+  - Role-Based Access Control (RBAC)
+  - Attribute-Based Access Control (ABAC)
+  - Permission Matrix (Database-driven)
+  - Row-Level Security (Data isolation)
+5.3 Security Measures
+HTTPS enforced everywhere
+
+CORS policies configured
+
+Rate limiting per user/IP
+
+SQL injection prevention
+
+XSS protection
+
+CSRF tokens for web forms
+
+Phase 6: Database Design
+6.1 Database Per Service Pattern
+text
+Service              → Database
+─────────────────────────────────
+User Service        → MySQL (users, roles)
+Order Service       → MySQL (orders, payments)
+Warehouse Service   → PostgreSQL (inventory, locations)
+Diagnostic Service  → MongoDB (test results, images)
+Repair Service      → MySQL (jobs, parts usage)
+Analytics Service   → Elasticsearch + TimescaleDB
+6.2 Key MySQL Tables
+users
+sql
+CREATE TABLE users (
+    id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    email VARCHAR(255) UNIQUE NOT NULL,
+    phone VARCHAR(20) UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    user_type ENUM('customer', 'agent', 'technician', 'warehouse_staff', 'admin', 'super_admin') NOT NULL,
+    status ENUM('active', 'inactive', 'suspended', 'pending_verification') DEFAULT 'pending_verification',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+devices
+sql
+CREATE TABLE devices (
+    id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    internal_id VARCHAR(50) UNIQUE, -- CASH-{WAREHOUSE}-{YEAR}-{SEQ}
+    imei VARCHAR(15) UNIQUE NOT NULL,
+    brand VARCHAR(50) NOT NULL,
+    model VARCHAR(100) NOT NULL,
+    variant VARCHAR(100),
+    storage VARCHAR(20),
+    color VARCHAR(50),
+    current_status ENUM('quoted', 'order_created', 'picked_up', 'warehouse_intake', 'diagnosing', 'graded', 'repair_pending', 'repair_in_progress', 'qc_check', 'inventory_ready', 'listed', 'reserved', 'sold', 'shipped', 'delivered', 'returned', 'scrapped') DEFAULT 'quoted',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+orders
+sql
+CREATE TABLE orders (
+    id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    order_number VARCHAR(50) UNIQUE NOT NULL, -- ORD-YYYYMMDD-0001
+    user_id CHAR(36) NOT NULL,
+    quote_id CHAR(36) NOT NULL,
+    order_type ENUM('sell', 'buy') NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL,
+    order_status ENUM('created', 'pickup_scheduled', 'pickup_assigned', 'pickup_in_progress', 'pickup_completed', 'warehouse_received', 'diagnosing', 'graded', 'payment_pending', 'payment_processing', 'completed', 'cancelled', 'refunded') DEFAULT 'created',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (quote_id) REFERENCES quotes(id)
+);
+repair_jobs
+sql
+CREATE TABLE repair_jobs (
+    id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    job_number VARCHAR(50) UNIQUE NOT NULL, -- RJ-YYYYMMDD-0001
+    device_id CHAR(36) NOT NULL,
+    assigned_technician_id CHAR(36) NOT NULL,
+    status ENUM('created', 'parts_requested', 'parts_allocated', 'in_progress', 'completed', 'qc_passed', 'qc_failed', 'cancelled') DEFAULT 'created',
+    issues_to_fix JSON NOT NULL,
+    total_cost DECIMAL(10,2) DEFAULT 0.00,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE,
+    FOREIGN KEY (assigned_technician_id) REFERENCES users(id)
+);
+6.3 MongoDB Collections
+device_events
+json
+{
+    "event_id": "UUID",
+    "device_id": "UUID",
+    "event_type": "device_received/diagnostic_started/graded",
+    "event_data": {},
+    "metadata": {
+        "user_id": "UUID",
+        "user_type": "string",
+        "ip_address": "string"
+    },
+    "timestamp": "ISODate"
+}
+activity_logs
+json
+{
+    "actor_id": "UUID",
+    "actor_type": "user/system/api",
+    "action": "login/order_created/device_repaired",
+    "entity_type": "user/order/device",
+    "entity_id": "UUID",
+    "old_values": {},
+    "new_values": {},
+    "changes": [],
+    "timestamp": "ISODate"
+}
+diagnostic_images
+json
+{
+    "device_id": "UUID",
+    "image_type": "front/back/screen/defect_closeup",
+    "image_url": "string",
+    "defects_detected": [],
+    "metadata": {
+        "taken_by": "UUID",
+        "taken_at": "ISODate"
+    }
+}
+Phase 7: API Design Standards
+7.1 API Gateway Endpoints
+Authentication APIs
+http
+POST /v1/auth/login
+POST /v1/auth/register
+POST /v1/auth/refresh
+POST /v1/auth/logout
+POST /v1/auth/password/reset
+Quote & Valuation APIs
+http
+POST /v1/quotes/generate
+GET /v1/quotes/{quoteId}
+POST /v1/quotes/{quoteId}/accept
+Order Management APIs
+http
+POST /v1/orders
+GET /v1/orders/{orderId}
+GET /v1/orders/my
+PUT /v1/orders/{orderId}/cancel
+PUT /v1/orders/{orderId}/reschedule
+Pickup & Tracking APIs
+http
+GET /v1/pickups/{orderId}/slots
+POST /v1/pickups/{orderId}/schedule
+GET /v1/pickups/{orderId}/track
+Inventory APIs
+http
+GET /v1/inventory/refurbished
+GET /v1/inventory/{inventoryId}
+POST /v1/inventory/{inventoryId}/reserve
+GET /v1/inventory/search
+Admin APIs
+http
+POST /v1/admin/warehouses
+GET /v1/admin/dashboard/stats
+POST /v1/admin/technicians
+GET /v1/admin/reports/sales
+7.2 Request/Response Standards
+Request Headers
+http
+Authorization: Bearer <JWT_TOKEN>
+Content-Type: application/json
+X-Request-ID: <unique-request-uuid>
+X-Client-ID: <web/mobile/partner>
+X-Client-Version: <version-number>
+Idempotency-Key: <uuid>  # Required for POST/PUT/PATCH
+Success Response Format
+json
+{
+    "data": {},
+    "message": "Operation successful",
+    "metadata": {
+        "request_id": "REQ-123456",
+        "timestamp": "2024-01-04T10:30:00Z"
+    }
+}
+Error Response Format
+json
+{
+    "traceId": "REQ-123456-abcdef",
+    "error": {
+        "code": "ORDER_NOT_FOUND",
+        "message": "Order with ID ORD-123 not found",
+        "details": {
+            "order_id": "ORD-123",
+            "suggested_action": "Check order history or contact support"
+        },
+        "timestamp": "2024-01-04T10:30:00Z",
+        "documentation_url": "https://docs.cashifypro.com/errors/ORDER_NOT_FOUND"
+    }
+}
+7.3 Error Codes Reference
+Code	HTTP Status	Description
+AUTH_401	401	Authentication required
+AUTH_403	403	Insufficient permissions
+QUOTE_EXPIRED	400	Quote has expired
+DEVICE_BLACKLISTED	400	Device IMEI is blacklisted
+ORDER_CANCELLED	409	Order is already cancelled
+INVENTORY_OUT_OF_STOCK	409	Requested inventory is out of stock
+PAYMENT_FAILED	402	Payment processing failed
+WAREHOUSE_FULL	503	Warehouse at capacity
+DIAGNOSTIC_FAILED	500	Diagnostic tests failed
+Phase 8: Non-Functional Requirements
+8.1 Performance Requirements
+Metric	Requirement	Measurement Tool
+API Response Time	< 200ms (p95)	New Relic/Datadog
+Page Load Time	< 3 seconds	Google Lighthouse
+Concurrent Users	10,000+	Load testing
+Throughput	1000 requests/second	JMeter/Locust
+Database Query	< 100ms	Query optimization
+8.2 Scalability Strategy
+Horizontal Scaling: All services stateless
+
+Auto-scaling: Based on CPU/RAM metrics
+
+Database Scaling: Read replicas, sharding
+
+Cache Strategy: Multi-level caching (L1, L2, L3)
+
+8.3 Availability Requirements
+Uptime: 99.95% SLA
+
+RTO: < 30 minutes (Recovery Time Objective)
+
+RPO: < 5 minutes (Recovery Point Objective)
+
+Multi-region: Active-Active deployment
+
+8.4 Security Requirements
+Encryption: AES-256 at rest, TLS 1.3 in transit
+
+Compliance: GDPR, PCI DSS (for payments)
+
+Audit Logging: All critical operations logged
+
+Penetration Testing: Quarterly security audits
+
+Vulnerability Scanning: Daily automated scans
+
+Phase 9: Deployment & DevOps
+9.1 Containerization Strategy
+dockerfile
+# Laravel Service Dockerfile
+FROM php:8.3-fpm
+
+# Install dependencies
+RUN apt-get update && apt-get install -y \
+    git curl libpng-dev libonig-dev libxml2-dev zip unzip
+
+# Install PHP extensions
+RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
+
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www
+COPY . .
+RUN composer install --no-dev --optimize-autoloader
+RUN chown -R www-data:www-data /var/www
+
+EXPOSE 9000
+CMD ["php-fpm"]
+9.2 CI/CD Pipeline
+yaml
+# GitHub Actions Workflow
+name: Deploy Repair Service
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'services/repair/**' ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3' }
+      - name: Install dependencies
+        run: composer install
+      - name: Run tests
+        run: php artisan test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - name: Build Docker image
+        run: |
+          docker build -t cashify/repair-service:${{ github.sha }} .
+          docker tag cashify/repair-service:${{ github.sha }} cashify/repair-service:latest
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Kubernetes
+        run: kubectl set image deployment/repair-service repair-service=cashify/repair-service:${{ github.sha }}
+9.3 Infrastructure as Code
+terraform
+# Terraform Configuration
+resource "aws_ecs_cluster" "cashify_cluster" {
+  name = "cashify-production"
+}
+
+resource "aws_ecs_service" "repair_service" {
+  name            = "repair-service"
+  cluster         = aws_ecs_cluster.cashify_cluster.id
+  task_definition = aws_ecs_task_definition.repair_service.arn
+  desired_count   = 3
+  
+  load_balancer {
+    target_group_arn = aws_lb_target_group.repair_service.arn
+    container_name   = "repair-service"
+    container_port   = 8000
+  }
+}
+9.4 Environment Strategy
+Development: Local Docker Compose
+
+Staging: Mirror of production
+
+Production: Multi-AZ, Auto-scaling groups
+
+DR: Separate region with warm standby
+
+Phase 10: Monitoring & Observability
+10.1 Logging Architecture
+text
+┌─────────────────────────────────────────────────┐
+│           Application Logs (JSON Format)         │
+├─────────────────────────────────────────────────┤
+│ • Structured logging with correlation IDs        │
+│ • Log levels: DEBUG, INFO, WARN, ERROR          │
+│ • Context: user_id, device_id, request_id       │
+│ • Performance metrics                           │
+└─────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────┐
+│             Log Aggregation (Fluentd)            │
+├─────────────────────────────────────────────────┤
+│ • Collect logs from all services                 │
+│ • Parse and transform log data                   │
+│ • Route to appropriate destinations              │
+└─────────────────────────────────────────────────┘
+                            │
+            ┌───────────────┼───────────────┐
+            ▼               ▼               ▼
+    ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
+    │ Elastic-    │ │     S3      │ │  Real-time  │
+    │ search      │ │  (Archival) │ │  Monitoring │
+    │ (Searching) │ │             │ │   (Kibana)  │
+    └─────────────┘ └─────────────┘ └─────────────┘
+10.2 Monitoring & Alerting
+Infrastructure: CPU, Memory, Disk, Network
+
+Application: Request rate, error rate, latency
+
+Business: Orders/hour, repair success rate, inventory turnover
+
+Alert Channels: Email, SMS, Slack, PagerDuty
+
+Phase 11: Future Extensibility
+11.1 Planned Enhancements
+AI/ML Integration
+
+Predictive pricing using ML
+
+Image recognition for defect detection
+
+Chatbot for customer support
+
+Blockchain Integration
+
+Immutable device history ledger
+
+Warranty tracking on blockchain
+
+IoT Integration
+
+Smart warehouse sensors
+
+Device testing automation
+
+Mobile Applications
+
+Native iOS/Android apps
+
+Technician field app with offline capability
+
+International Expansion
+
+Multi-language support
+
+Multi-currency payment processing
+
+11.2 Architecture Considerations
+Plugin Architecture: Easy integration of new services
+
+Feature Flags: Gradual rollouts and A/B testing
+
+API First Design: All features exposed via APIs
+
+Microfrontends: Independent frontend deployment
+
+Service Mesh: Advanced traffic management
+
+Phase 12: Success Metrics & KPIs
+12.1 Business Metrics
+Device Throughput: Devices processed per day
+
+Repair Success Rate: Percentage of successful repairs
+
+Inventory Turnover: How quickly inventory sells
+
+Customer Satisfaction: NPS and CSAT scores
+
+Profit Margin: Average profit per device
+
+12.2 Technical Metrics
+System Uptime: Percentage availability
+
+MTTR: Mean Time to Recovery
+
+Error Rate: Percentage of failed requests
+
+API Latency: Response time percentiles
+
+Deployment Frequency: How often services are deployed
+
+Phase 13: Risk Mitigation
+13.1 Technical Risks
+Database Performance
+
+Mitigation: Regular indexing, query optimization, caching
+
+Service Dependencies
+
+Mitigation: Circuit breakers, fallback mechanisms
+
+Data Loss
+
+Mitigation: Regular backups, replication, disaster recovery
+
+Security Breaches
+
+Mitigation: Regular audits, penetration testing, WAF
+
+13.2 Business Risks
+Supply Chain Disruption
+
+Mitigation: Multiple supplier relationships, buffer stock
+
+Market Competition
+
+Mitigation: Continuous innovation, customer feedback loops
+
+Regulatory Changes
+
+Mitigation: Compliance team, legal counsel, adaptable architecture
+
+Summary
+This comprehensive system design for Cashify Pro provides:
+
+Complete Microservices Architecture with 20+ services organized by domain
+
+Robust Database Strategy using MySQL, MongoDB, Redis, Elasticsearch
+
+Enterprise-grade API Design with proper versioning, authentication, and error handling
+
+Scalable Infrastructure with containerization, orchestration, and monitoring
+
+Future-proof Architecture with extensibility considerations
+
+Comprehensive Documentation covering all aspects from requirements to deployment
+
+The system is designed to handle the complete reverse supply chain workflow while maintaining scalability, reliability, and maintainability for enterprise operations.
+
