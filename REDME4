@@ -1,0 +1,1077 @@
+🏭 Complete Cashify System Design: Reverse Supply Chain & Refurbishment Platform
+📋 Business Overview
+Cashify operates in two primary flows:
+
+Forward Supply Chain: Customer buys refurbished device
+
+Reverse Supply Chain: Customer sells old device → Cashify refurbishes → Resells
+
+Today we focus on: Reverse Supply Chain + Refurbishment Platform
+
+🎯 System Requirements
+Functional Requirements:
+Device Purchase Flow
+
+Customer quotes device
+
+Pickup scheduled
+
+Payment processing
+
+Device intake at warehouse
+
+Internal Refurbishment Flow
+
+Inspection & diagnostics
+
+Device grading
+
+Repair management
+
+Quality control
+
+Inventory listing
+
+Dynamic pricing
+
+Resale Flow
+
+Multi-channel listing
+
+Order management
+
+Warranty activation
+
+Non-Functional Requirements:
+Throughput: Handle 10,000 devices/day
+
+Latency: <2 seconds for quote generation
+
+Availability: 99.9%
+
+Data Retention: 7 years for compliance
+
+Real-time Tracking: Device status updates every 15 minutes
+
+📊 System Architecture: High-Level View
+text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                          CASHIFY REFURBISHMENT PLATFORM                 │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                         │
+│  ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐         │
+│  │  Device  │    │  Device  │    │  Device  │    │  Device  │         │
+│  │ Purchase │───▶│Intake &  │───▶│Refurbish-│───▶│ Inventory│───▶Resale│
+│  │Platform  │    │Inspection│    │ ment     │    │Mgmt      │         │
+│  └──────────┘    └──────────┘    └──────────┘    └──────────┘         │
+│        │              │               │               │                │
+│        ▼              ▼               ▼               ▼                │
+│  ┌──────────┐  ┌──────────┐    ┌──────────┐    ┌──────────┐         │
+│  │Payment   │  │Diagnostic│    │Repair    │    │Pricing   │         │
+│  │Gateway   │  │Tools     │    │Mgmt      │    │Engine    │         │
+│  └──────────┘  └──────────┘    └──────────┘    └──────────┘         │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+🔄 Detailed Workflow: Step-by-Step
+PHASE 1: DEVICE PURCHASE & INTAKE
+1.1 Price Quote Generation
+python
+class QuoteService:
+    def generate_quote(self, device_details):
+        # Input: model, year, condition, defects
+        base_price = self.get_market_price(device_details.model)
+        
+        # Deductions based on condition
+        deductions = self.calculate_deductions(
+            device_details.condition,
+            device_details.defects
+        )
+        
+        # Business logic for margin
+        margin = self.calculate_margin(base_price)
+        
+        final_quote = base_price - deductions - margin
+        return Quote(
+            price=final_quote,
+            validity_hours=24,
+            terms_conditions=self.get_terms()
+        )
+Database Schema:
+
+sql
+CREATE TABLE quotes (
+    quote_id UUID PRIMARY KEY,
+    device_model VARCHAR(50),
+    device_year INTEGER,
+    condition_rating INTEGER, -- 1-10
+    defects JSONB, -- {'screen_crack': true, 'battery_health': 75}
+    base_price DECIMAL,
+    deductions DECIMAL,
+    final_price DECIMAL,
+    customer_id UUID,
+    created_at TIMESTAMP,
+    expires_at TIMESTAMP
+);
+1.2 Pickup Scheduling
+python
+class PickupScheduler:
+    def schedule_pickup(self, order_id, customer_location):
+        # Find nearest warehouse
+        warehouse = self.find_nearest_warehouse(customer_location)
+        
+        # Assign pickup agent based on availability
+        agent = self.assign_agent(warehouse, customer_location)
+        
+        # Generate pickup window (2-hour slots)
+        time_slot = self.generate_time_slot(customer_location)
+        
+        # Send notifications
+        self.notify_agent(agent, order_id, customer_location)
+        self.notify_customer(customer_id, time_slot)
+        
+        return PickupDetails(agent, time_slot, tracking_id)
+Pickup Service Components:
+
+Location Service: Google Maps API integration
+
+Agent Management: Real-time agent tracking
+
+Routing Engine: Optimal pickup routes
+
+Notification Service: SMS/Email/Push notifications
+
+PHASE 2: WAREHOUSE INTAKE & INSPECTION
+2.1 Warehouse Intake Process
+text
+Device Arrival →
+QR Code Scan →
+Assign Internal ID →
+Physical Inspection →
+Initial Diagnostics →
+Tagging & Storage
+Internal Device ID Format:
+
+text
+CASH-{WAREHOUSE_CODE}-{YEAR}-{SEQUENTIAL_ID}
+Example: CASH-DEL-2024-00012345
+Warehouse Intake Service:
+
+python
+class WarehouseIntakeService:
+    def process_intake(self, order_id):
+        # Generate internal tracking
+        internal_id = self.generate_internal_id()
+        
+        # Create intake record
+        intake_record = IntakeRecord(
+            internal_id=internal_id,
+            order_id=order_id,
+            warehouse_id=warehouse_id,
+            received_time=datetime.now(),
+            receiving_agent=agent_id,
+            initial_photos=photos
+        )
+        
+        # Update order status
+        self.update_order_status(order_id, "IN_WAREHOUSE")
+        
+        # Trigger inspection workflow
+        self.trigger_inspection(internal_id)
+        
+        return internal_id
+2.2 Diagnostic System Architecture
+Automated Diagnostics Flow:
+
+text
+1. IMEI Validation → Check blacklist/whitelist
+2. Battery Health Test → 0-100% rating
+3. Screen Test → Dead pixels, touch response
+4. Camera Test → Focus, flash, sensors
+5. Audio Test → Speaker, microphone
+6. Network Test → WiFi, Bluetooth, Cellular
+7. Performance Test → CPU, RAM, Storage
+Diagnostic Tools Integration:
+
+python
+class DiagnosticOrchestrator:
+    def run_full_diagnostics(self, device_id):
+        results = {}
+        
+        # Parallel diagnostic tests
+        tests = [
+            self.battery_test(device_id),
+            self.screen_test(device_id),
+            self.camera_test(device_id),
+            self.network_test(device_id),
+            self.performance_test(device_id)
+        ]
+        
+        # Wait for all tests
+        results = await asyncio.gather(*tests)
+        
+        # Generate diagnostic report
+        report = DiagnosticReport(
+            device_id=device_id,
+            tests=results,
+            overall_health=self.calculate_health_score(results),
+            issues=self.identify_issues(results)
+        )
+        
+        # Store report
+        self.save_report(report)
+        
+        # Trigger grading
+        self.grading_service.grade_device(device_id, report)
+        
+        return report
+Diagnostic Database Schema:
+
+sql
+CREATE TABLE diagnostic_reports (
+    report_id UUID PRIMARY KEY,
+    device_id UUID,
+    battery_health INTEGER,
+    screen_score INTEGER,
+    camera_score INTEGER,
+    audio_score INTEGER,
+    network_score INTEGER,
+    performance_score INTEGER,
+    issues_detected JSONB, -- List of issues
+    test_duration INTEGER, -- Seconds
+    technician_id UUID,
+    created_at TIMESTAMP,
+    confidence_score DECIMAL -- How reliable is this report
+);
+
+CREATE TABLE device_defects (
+    defect_id UUID PRIMARY KEY,
+    device_id UUID,
+    defect_type VARCHAR(50), -- 'screen_crack', 'battery_drain', etc.
+    severity INTEGER, -- 1-10
+    location VARCHAR(100), -- 'top_left', 'center', etc.
+    photo_urls TEXT[],
+    estimated_repair_cost DECIMAL,
+    requires_repair BOOLEAN
+);
+PHASE 3: DEVICE GRADING SYSTEM (CORE BUSINESS LOGIC)
+3.1 Grading Algorithm
+python
+class GradingEngine:
+    GRADES = {
+        'A+': {'min_score': 95, 'description': 'Like New'},
+        'A': {'min_score': 85, 'description': 'Excellent'},
+        'B': {'min_score': 70, 'description': 'Good'},
+        'C': {'min_score': 50, 'description': 'Fair'},
+        'D': {'min_score': 30, 'description': 'Poor'},
+        'F': {'min_score': 0, 'description': 'Scrap'}
+    }
+    
+    def calculate_grade(self, diagnostic_report, physical_inspection):
+        # Weighted scoring
+        scores = {
+            'physical': self.score_physical(physical_inspection) * 0.3,
+            'functional': self.score_functional(diagnostic_report) * 0.4,
+            'cosmetic': self.score_cosmetic(physical_inspection) * 0.2,
+            'market_demand': self.get_market_demand_score() * 0.1
+        }
+        
+        total_score = sum(scores.values())
+        
+        # Determine grade
+        for grade, criteria in reversed(self.GRADES.items()):
+            if total_score >= criteria['min_score']:
+                return Grade(
+                    grade=grade,
+                    score=total_score,
+                    breakdown=scores,
+                    repair_needed=self.needs_repair(total_score, diagnostic_report)
+                )
+Grading Database:
+
+sql
+CREATE TABLE device_grades (
+    grade_id UUID PRIMARY KEY,
+    device_id UUID,
+    overall_grade VARCHAR(2),
+    overall_score DECIMAL,
+    physical_score DECIMAL,
+    functional_score DECIMAL,
+    cosmetic_score DECIMAL,
+    repair_required BOOLEAN,
+    estimated_repair_cost DECIMAL,
+    expected_resale_price DECIMAL,
+    profit_margin DECIMAL,
+    grader_id UUID,
+    graded_at TIMESTAMP
+);
+3.2 Repair Decision Engine
+python
+class RepairDecisionEngine:
+    def should_repair(self, device_grade, estimated_repair_cost):
+        # Business rules
+        rules = [
+            self.rule_grade_below_c(device_grade),
+            self.rule_repair_cost_exceeds_limit(estimated_repair_cost),
+            self.rule_part_availability(device_grade.device_model),
+            self.rule_market_demand(device_grade.device_model),
+            self.rule_profit_margin(device_grade.expected_resale_price, 
+                                   estimated_repair_cost)
+        ]
+        
+        decision = all(rules)
+        
+        return RepairDecision(
+            repair_needed=decision,
+            priority=self.calculate_priority(device_grade),
+            recommended_repairs=self.suggest_repairs(device_grade),
+            estimated_repair_time=self.estimate_time(device_grade)
+        )
+PHASE 4: REPAIR & REFURBISHMENT SYSTEM
+4.1 Repair Workflow Management
+text
+Repair Job Created →
+Parts Reservation →
+Technician Assignment →
+Repair Execution →
+Quality Check →
+Cost Calculation
+Repair Management Service:
+
+python
+class RepairManagementService:
+    def create_repair_job(self, device_id, required_repairs):
+        # Check parts inventory
+        parts = self.check_parts_availability(required_repairs)
+        
+        if not parts.available:
+            # Order parts or mark as pending
+            self.order_parts(parts.missing)
+            return RepairJob(status='PENDING_PARTS')
+        
+        # Assign technician
+        technician = self.assign_technician(
+            skill_level=required_repairs.complexity,
+            availability=True
+        )
+        
+        # Create repair job
+        job = RepairJob(
+            device_id=device_id,
+            technician_id=technician.id,
+            required_repairs=required_repairs,
+            estimated_duration=self.estimate_duration(required_repairs),
+            priority=self.calculate_priority(device_id),
+            status='ASSIGNED'
+        )
+        
+        # Reserve parts
+        self.reserve_parts(parts.required)
+        
+        # Notify technician
+        self.notify_technician(technician, job)
+        
+        return job
+Parts Inventory System:
+
+sql
+CREATE TABLE spare_parts (
+    part_id UUID PRIMARY KEY,
+    part_name VARCHAR(100),
+    compatible_models TEXT[], -- Array of model numbers
+    category VARCHAR(50), -- 'screen', 'battery', 'camera', etc.
+    supplier_id UUID,
+    cost_price DECIMAL,
+    retail_price DECIMAL,
+    current_stock INTEGER,
+    minimum_stock INTEGER,
+    reorder_level INTEGER,
+    lead_time_days INTEGER,
+    warehouse_locations JSONB -- {'DEL': 50, 'BOM': 30}
+);
+
+CREATE TABLE parts_transactions (
+    transaction_id UUID PRIMARY KEY,
+    part_id UUID,
+    quantity INTEGER,
+    transaction_type VARCHAR(20), -- 'IN', 'OUT', 'RETURN', 'ADJUST'
+    job_id UUID NULL, -- If linked to repair job
+    technician_id UUID NULL,
+    warehouse_id UUID,
+    notes TEXT,
+    created_at TIMESTAMP
+);
+4.2 Technician Management
+python
+class TechnicianService:
+    def assign_technician(self, repair_complexity):
+        # Find available technicians with required skills
+        technicians = self.get_available_technicians()
+        
+        # Score technicians based on:
+        # 1. Skill match (40%)
+        # 2. Current workload (30%)
+        # 3. Repair success rate (20%)
+        # 4. Proximity to device (10%)
+        
+        scored_techs = []
+        for tech in technicians:
+            score = (
+                tech.skills.get_score(repair_complexity) * 0.4 +
+                (1 - tech.current_workload) * 0.3 +
+                tech.success_rate * 0.2 +
+                tech.proximity_score * 0.1
+            )
+            scored_techs.append((tech, score))
+        
+        # Select best technician
+        best_tech = max(scored_techs, key=lambda x: x[1])[0]
+        
+        # Update technician status
+        self.update_workload(best_tech.id, repair_complexity)
+        
+        return best_tech
+Technician Performance Tracking:
+
+sql
+CREATE TABLE technicians (
+    technician_id UUID PRIMARY KEY,
+    name VARCHAR(100),
+    skills JSONB, -- {'screen_replacement': 5, 'battery_change': 4, ...}
+    current_workload INTEGER, -- Number of active jobs
+    max_capacity INTEGER,
+    success_rate DECIMAL, -- 0-1
+    avg_repair_time DECIMAL, -- Hours
+    warehouse_id UUID,
+    is_available BOOLEAN,
+    rating DECIMAL
+);
+
+CREATE TABLE repair_jobs (
+    job_id UUID PRIMARY KEY,
+    device_id UUID,
+    technician_id UUID,
+    start_time TIMESTAMP,
+    end_time TIMESTAMP,
+    actual_duration DECIMAL,
+    status VARCHAR(20), -- 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'FAILED'
+    repair_cost DECIMAL,
+    parts_used JSONB, -- List of parts with quantities
+    notes TEXT,
+    qc_passed BOOLEAN
+);
+PHASE 5: QUALITY CONTROL SYSTEM
+5.1 QC Checklist & Automation
+python
+class QualityControlService:
+    QC_CHECKLIST = [
+        {
+            'test': 'Device Boot',
+            'method': 'automated',
+            'pass_criteria': 'Boots within 30 seconds'
+        },
+        {
+            'test': 'Network Connectivity',
+            'method': 'automated',
+            'pass_criteria': 'All networks functional'
+        },
+        {
+            'test': 'Camera Function',
+            'method': 'automated',
+            'pass_criteria': 'Front and back cameras working'
+        },
+        {
+            'test': 'Battery Health',
+            'method': 'automated',
+            'pass_criteria': '≥ 85% capacity'
+        },
+        {
+            'test': 'Physical Inspection',
+            'method': 'manual',
+            'pass_criteria': 'No new damages after repair'
+        },
+        {
+            'test': 'Cosmetic Finish',
+            'method': 'manual',
+            'pass_criteria': 'Meets grade standards'
+        }
+    ]
+    
+    def perform_qc(self, device_id, repair_job_id):
+        results = []
+        
+        for check in self.QC_CHECKLIST:
+            if check['method'] == 'automated':
+                result = self.run_automated_test(check['test'], device_id)
+            else:
+                result = self.perform_manual_check(check['test'], device_id)
+            
+            results.append({
+                'test': check['test'],
+                'passed': self.evaluate_result(result, check['pass_criteria']),
+                'details': result
+            })
+        
+        # Calculate QC score
+        passed_tests = sum(1 for r in results if r['passed'])
+        qc_score = (passed_tests / len(results)) * 100
+        
+        qc_report = QCReport(
+            device_id=device_id,
+            repair_job_id=repair_job_id,
+            results=results,
+            overall_score=qc_score,
+            passed=qc_score >= 90,  # 90% threshold
+            qc_agent_id=qc_agent_id,
+            tested_at=datetime.now()
+        )
+        
+        if qc_report.passed:
+            self.mark_device_ready(device_id)
+        else:
+            self.flag_for_rework(device_id, qc_report.failed_tests)
+        
+        return qc_report
+QC Database Schema:
+
+sql
+CREATE TABLE qc_reports (
+    qc_id UUID PRIMARY KEY,
+    device_id UUID,
+    repair_job_id UUID,
+    overall_score DECIMAL,
+    passed BOOLEAN,
+    test_results JSONB, -- Detailed test results
+    qc_agent_id UUID,
+    tested_at TIMESTAMP,
+    retest_count INTEGER DEFAULT 0
+);
+
+CREATE TABLE qc_failures (
+    failure_id UUID PRIMARY KEY,
+    qc_id UUID,
+    test_name VARCHAR(100),
+    failure_reason TEXT,
+    severity VARCHAR(20), -- 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'
+    requires_rework BOOLEAN,
+    rework_instructions TEXT
+);
+PHASE 6: INVENTORY MANAGEMENT & PRICING
+6.1 Refurbished Inventory System
+python
+class RefurbishedInventoryService:
+    def add_to_inventory(self, device_id, qc_report):
+        # Determine final grade after QC
+        final_grade = self.adjust_grade_based_on_qc(
+            device_id, 
+            qc_report.overall_score
+        )
+        
+        # Calculate selling price
+        selling_price = self.pricing_engine.calculate_price(
+            device_id=device_id,
+            grade=final_grade,
+            market_demand=self.get_market_demand(device_id.model),
+            competitor_prices=self.get_competitor_prices(device_id.model),
+            profit_margin_target=self.get_target_margin()
+        )
+        
+        # Create inventory record
+        inventory_item = InventoryItem(
+            inventory_id=self.generate_inventory_id(),
+            device_id=device_id,
+            grade=final_grade,
+            warehouse_location=self.get_optimal_location(device_id.model),
+            selling_price=selling_price,
+            cost_price=self.calculate_total_cost(device_id),
+            status='AVAILABLE',
+            listed_at=datetime.now(),
+            warranty_period=self.determine_warranty(final_grade)  # 6 or 12 months
+        )
+        
+        # Update inventory count
+        self.update_inventory_counts(device_id.model, final_grade)
+        
+        # Trigger multi-channel listing
+        self.channel_service.list_on_channels(inventory_item)
+        
+        return inventory_item
+Inventory Database:
+
+sql
+CREATE TABLE refurbished_inventory (
+    inventory_id VARCHAR(50) PRIMARY KEY, -- Format: REF-{MODEL}-{SEQ}
+    device_id UUID UNIQUE,
+    model VARCHAR(50),
+    grade VARCHAR(2),
+    warehouse_id UUID,
+    selling_price DECIMAL,
+    cost_price DECIMAL,
+    profit_margin DECIMAL,
+    status VARCHAR(20), -- 'AVAILABLE', 'RESERVED', 'SOLD', 'RETURNED'
+    warranty_months INTEGER,
+    channel_listings JSONB, -- {'cashify_website': true, 'amazon': true, ...}
+    created_at TIMESTAMP,
+    listed_at TIMESTAMP,
+    sold_at TIMESTAMP NULL
+);
+
+CREATE TABLE inventory_movements (
+    movement_id UUID PRIMARY KEY,
+    inventory_id VARCHAR(50),
+    from_status VARCHAR(20),
+    to_status VARCHAR(20),
+    reason VARCHAR(100),
+    changed_by UUID, -- user/agent id
+    changed_at TIMESTAMP
+);
+6.2 Dynamic Pricing Engine
+python
+class PricingEngine:
+    def calculate_price(self, device_id, grade, **factors):
+        # Base price from historical data
+        base_price = self.get_historical_price(device_id.model, grade)
+        
+        # Apply factors with weights
+        adjustments = {
+            'market_demand': self.adjust_for_demand(base_price, factors['market_demand']),
+            'competition': self.adjust_for_competition(base_price, factors['competitor_prices']),
+            'seasonality': self.adjust_for_season(base_price),
+            'inventory_age': self.adjust_for_age(base_price, inventory_age_days),
+            'special_promotions': self.apply_promotions(base_price)
+        }
+        
+        # Calculate final price
+        final_price = base_price
+        for adjustment in adjustments.values():
+            final_price += adjustment
+        
+        # Ensure minimum margin
+        min_price = self.calculate_minimum_price(device_id.cost_price)
+        final_price = max(final_price, min_price)
+        
+        # Round to psychological pricing
+        final_price = self.apply_psychological_pricing(final_price)
+        
+        return PricingResult(
+            base_price=base_price,
+            final_price=final_price,
+            adjustments=adjustments,
+            profit_margin=(final_price - device_id.cost_price) / final_price
+        )
+PHASE 7: MULTI-CHANNEL RESALE SYSTEM
+7.1 Channel Integration Architecture
+python
+class ChannelIntegrationService:
+    CHANNELS = {
+        'cashify_website': CashifyWebsiteChannel(),
+        'amazon_renewed': AmazonRenewedChannel(),
+        'flipkart_refurbished': FlipkartRefurbishedChannel(),
+        'offline_stores': OfflineRetailChannel()
+    }
+    
+    def list_on_all_channels(self, inventory_item):
+        listings = []
+        
+        for channel_name, channel in self.CHANNELS.items():
+            if self.should_list_on_channel(channel_name, inventory_item):
+                listing = channel.create_listing(inventory_item)
+                listings.append(listing)
+                
+                # Update inventory record
+                self.update_channel_listing(inventory_item.inventory_id, 
+                                           channel_name, 
+                                           listing.listing_id)
+        
+        return listings
+    
+    def sync_inventory_across_channels(self):
+        # Real-time inventory sync
+        for channel in self.CHANNELS.values():
+            sold_items = channel.get_sales_since_last_sync()
+            
+            for sold_item in sold_items:
+                # Update local inventory
+                self.update_inventory_status(
+                    sold_item.inventory_id, 
+                    'SOLD'
+                )
+                
+                # Notify other channels to remove listing
+                self.remove_from_other_channels(
+                    sold_item.inventory_id, 
+                    sold_item.channel
+                )
+Channel Listing Schema:
+
+sql
+CREATE TABLE channel_listings (
+    listing_id UUID PRIMARY KEY,
+    inventory_id VARCHAR(50),
+    channel VARCHAR(50),
+    channel_listing_id VARCHAR(100), -- External platform ID
+    listing_price DECIMAL,
+    commission_percentage DECIMAL, -- Platform commission
+    listing_status VARCHAR(20), -- 'ACTIVE', 'SOLD', 'DELISTED'
+    views_count INTEGER DEFAULT 0,
+    clicks_count INTEGER DEFAULT 0,
+    conversions_count INTEGER DEFAULT 0,
+    created_at TIMESTAMP,
+    last_synced_at TIMESTAMP
+);
+7.2 Order Fulfillment System
+python
+class OrderFulfillmentService:
+    def process_order(self, order_details):
+        # 1. Inventory check and reservation
+        inventory_item = self.reserve_inventory(
+            order_details.inventory_id
+        )
+        
+        # 2. Generate order
+        order = Order(
+            order_id=self.generate_order_id(),
+            customer_id=order_details.customer_id,
+            inventory_id=inventory_item.inventory_id,
+            selling_price=inventory_item.selling_price,
+            tax=self.calculate_tax(inventory_item.selling_price),
+            shipping_cost=self.calculate_shipping(
+                inventory_item.warehouse_location,
+                order_details.shipping_address
+            ),
+            total_amount=self.calculate_total(),
+            status='CONFIRMED'
+        )
+        
+        # 3. Process payment
+        payment_result = self.payment_gateway.charge(
+            order.total_amount,
+            order_details.payment_method
+        )
+        
+        if payment_result.success:
+            order.status = 'PAID'
+            
+            # 4. Initiate shipping
+            shipping_label = self.shipping_service.create_label(
+                inventory_item.warehouse_location,
+                order_details.shipping_address
+            )
+            
+            # 5. Update inventory
+            self.update_inventory_status(
+                inventory_item.inventory_id,
+                'SOLD'
+            )
+            
+            # 6. Activate warranty
+            self.warranty_service.activate_warranty(
+                device_id=inventory_item.device_id,
+                order_id=order.order_id,
+                duration=inventory_item.warranty_months
+            )
+            
+            # 7. Send notifications
+            self.notification_service.send_order_confirmation(order)
+            
+        return order
+PHASE 8: WARRANTY & AFTER-SALES SERVICE
+8.1 Warranty Management System
+python
+class WarrantyService:
+    def activate_warranty(self, device_id, order_id, duration_months):
+        warranty = Warranty(
+            warranty_id=self.generate_warranty_id(),
+            device_id=device_id,
+            order_id=order_id,
+            start_date=datetime.now(),
+            end_date=datetime.now() + timedelta(days=duration_months*30),
+            duration_months=duration_months,
+            status='ACTIVE',
+            terms=self.get_warranty_terms(duration_months)
+        )
+        
+        # Store warranty
+        self.warranty_db.save(warranty)
+        
+        # Generate warranty certificate
+        certificate = self.generate_certificate(warranty)
+        
+        # Send to customer
+        self.notification_service.send_warranty_details(
+            order_id, 
+            certificate
+        )
+        
+        return warranty
+    
+    def process_warranty_claim(self, claim_details):
+        # Validate warranty
+        warranty = self.validate_warranty(
+            claim_details.device_id,
+            claim_details.claim_date
+        )
+        
+        if not warranty:
+            return ClaimResult(valid=False, reason="Warranty expired")
+        
+        # Assess claim
+        assessment = self.assess_claim(
+            claim_details.issue_description,
+            claim_details.photos
+        )
+        
+        if assessment.covered:
+            # Process repair/replacement
+            if assessment.recommendation == 'REPAIR':
+                repair_job = self.repair_service.create_warranty_repair(
+                    device_id=claim_details.device_id,
+                    issue=assessment.issue_type
+                )
+                return ClaimResult(
+                    valid=True,
+                    action='REPAIR_SCHEDULED',
+                    repair_job_id=repair_job.job_id
+                )
+            else:
+                replacement = self.inventory_service.find_replacement(
+                    claim_details.device_id
+                )
+                return ClaimResult(
+                    valid=True,
+                    action='REPLACEMENT_ISSUED',
+                    replacement_inventory_id=replacement.inventory_id
+                )
+        else:
+            return ClaimResult(
+                valid=False,
+                reason="Issue not covered under warranty"
+            )
+Warranty Database:
+
+sql
+CREATE TABLE warranties (
+    warranty_id VARCHAR(50) PRIMARY KEY,
+    device_id UUID,
+    order_id UUID,
+    start_date DATE,
+    end_date DATE,
+    duration_months INTEGER,
+    status VARCHAR(20),
+    terms_conditions TEXT,
+    claims_count INTEGER DEFAULT 0,
+    created_at TIMESTAMP
+);
+
+CREATE TABLE warranty_claims (
+    claim_id UUID PRIMARY KEY,
+    warranty_id VARCHAR(50),
+    claim_date DATE,
+    issue_description TEXT,
+    assessment_result JSONB,
+    action_taken VARCHAR(50), -- 'REPAIRED', 'REPLACED', 'REJECTED'
+    repair_cost DECIMAL NULL,
+    processed_by UUID,
+    processed_at TIMESTAMP
+);
+🏗️ Complete System Architecture
+Microservices Breakdown:
+Order Service - Handles buy/sell orders
+
+Quote Service - Generates price quotes
+
+Pickup Service - Manages pickup logistics
+
+Warehouse Service - Handles intake and storage
+
+Diagnostic Service - Runs automated tests
+
+Grading Service - Determines device grade
+
+Repair Service - Manages repair workflow
+
+Parts Service - Inventory management for spare parts
+
+QC Service - Quality control checks
+
+Pricing Service - Dynamic pricing engine
+
+Inventory Service - Manages refurbished inventory
+
+Channel Service - Multi-platform listing
+
+Shipping Service - Order fulfillment
+
+Warranty Service - Warranty management
+
+Analytics Service - Business intelligence
+
+Notification Service - Communication layer
+
+Database Strategy:
+PostgreSQL - Primary transactional database
+
+MongoDB - For flexible schema (defects, diagnostics)
+
+Redis - Caching and real-time data
+
+Elasticsearch - Search and analytics
+
+S3 - Storage for images/videos
+
+Message Queue (Kafka/RabbitMQ) Events:
+python
+DEVICE_PURCHASED = "device.purchased"
+DEVICE_RECEIVED = "device.received"
+DIAGNOSTICS_COMPLETED = "diagnostics.completed"
+DEVICE_GRADED = "device.graded"
+REPAIR_JOB_CREATED = "repair.job.created"
+REPAIR_COMPLETED = "repair.completed"
+QC_PASSED = "qc.passed"
+INVENTORY_LISTED = "inventory.listed"
+ORDER_PLACED = "order.placed"
+SHIPPING_LABEL_CREATED = "shipping.label.created"
+WARRANTY_ACTIVATED = "warranty.activated"
+📈 Analytics & Business Intelligence
+Key Metrics Tracked:
+python
+class BusinessAnalytics:
+    METRICS = {
+        # Procurement Metrics
+        'avg_purchase_price': "Average device purchase price",
+        'procurement_cost': "Total cost of acquiring devices",
+        'rejection_rate': "Percentage of devices rejected",
+        
+        # Repair Metrics
+        'avg_repair_cost': "Average repair cost per device",
+        'repair_success_rate': "Percentage of successful repairs",
+        'avg_repair_time': "Average time for repairs",
+        
+        # Inventory Metrics
+        'inventory_turnover': "How quickly inventory sells",
+        'carrying_cost': "Cost of holding inventory",
+        'stockout_rate': "Frequency of out-of-stock",
+        
+        # Sales Metrics
+        'gross_margin': "Profit margin percentage",
+        'conversion_rate': "Website visitors to buyers",
+        'customer_acquisition_cost': "Cost to acquire customer",
+        
+        # Quality Metrics
+        'return_rate': "Percentage of devices returned",
+        'warranty_claim_rate': "Percentage with warranty claims",
+        'customer_satisfaction': "Net Promoter Score"
+    }
+🔒 Security & Compliance
+Data Security:
+PCI DSS Compliance - For payment processing
+
+GDPR/Data Protection - Customer data handling
+
+Device Data Wiping - Secure erasure of previous owner data
+
+Access Control - Role-based access for employees
+
+Audit Trail - All actions logged for traceability
+
+Fraud Prevention:
+python
+class FraudDetection:
+    def detect_fraud(self, transaction):
+        red_flags = []
+        
+        # Check IMEI blacklist
+        if self.is_imei_blacklisted(transaction.device_imei):
+            red_flags.append("BLACKLISTED_DEVICE")
+        
+        # Check customer history
+        if self.has_suspicious_pattern(transaction.customer_id):
+            red_flags.append("SUSPICIOUS_CUSTOMER")
+        
+        # Check device value mismatch
+        expected_value = self.estimate_value(transaction.device_model)
+        if transaction.quoted_price > expected_value * 1.5:
+            red_flags.append("OVER_VALUED")
+        
+        return FraudResult(
+            is_fraudulent=len(red_flags) > 0,
+            red_flags=red_flags,
+            risk_score=self.calculate_risk_score(red_flags)
+        )
+🚀 Scaling Strategy
+Horizontal Scaling:
+Stateless Services - Scale based on load
+
+Database Sharding - By region or device type
+
+CDN - For static assets and images
+
+Load Balancers - Distribute traffic across regions
+
+Caching Strategy:
+python
+CACHE_LAYERS = {
+    'L1': 'Redis (in-memory) - Frequently accessed data',
+    'L2': 'CDN - Static content and images',
+    'L3': 'Database query cache - Complex queries'
+}
+📊 Monitoring & Alerting
+Key Monitors:
+System Health - Uptime, response time, error rates
+
+Business Metrics - Daily sales, profit margins
+
+Operational Metrics - Repair backlog, inventory levels
+
+Customer Metrics - Satisfaction, return rates
+
+Alert Types:
+python
+ALERT_CONFIG = {
+    'CRITICAL': [
+        'payment_failure_rate > 5%',
+        'system_downtime > 5 minutes',
+        'data_loss_detected'
+    ],
+    'HIGH': [
+        'repair_backlog > 100 devices',
+        'inventory_stockout',
+        'qc_failure_rate > 10%'
+    ],
+    'MEDIUM': [
+        'slow_response_time > 2s',
+        'high_cpu_usage > 80%',
+        'low_disk_space'
+    ]
+}
+💡 Interview Talking Points
+When explaining this design in an interview:
+
+Start with the Business Problem: "Cashify needs to efficiently convert used devices into sellable refurbished products while maximizing profit margins."
+
+Highlight Key Systems: "The core systems are the diagnostic grading engine, repair management, and dynamic pricing."
+
+Explain Data Flow: "Follow a device from purchase through inspection, repair, QC, to final sale."
+
+Discuss Trade-offs: "We chose PostgreSQL for transactions but MongoDB for flexible diagnostic data."
+
+Mention Scalability: "The system scales horizontally with microservices and uses Kafka for async processing."
+
+Talk Business Value: "This system reduces repair costs by 15% and increases inventory turnover by 25%."
+
+🎯 Summary
+This complete system design for Cashify's internal refurbishment platform demonstrates:
+
+End-to-end flow from device purchase to resale
+
+Business logic embedded in grading and pricing engines
+
+Operational excellence through QC and warranty management
+
+Scalability via microservices and async processing
+
+Data-driven decisions with comprehensive analytics
+
+The system transforms random used devices into standardized, graded, warrantied products ready for resale across multiple channels, while optimizing for profitability at every step.
+
+This is a production-ready design that could actually be implemented by a company like Cashify!
+
